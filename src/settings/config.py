@@ -24,3 +24,11 @@ SHEET_WORKSHEET = os.environ.get('SHEET_WORKSHEET', 'expenses')
 SHEET_CACHE_TTL = int(os.environ.get('SHEET_CACHE_TTL', 60))
 # 選填：在 Sheet 手動輸入、line_user_id 留空的列，會歸屬到這個帳本 ID
 DEFAULT_LINE_ID = os.environ.get('DEFAULT_LINE_ID', '')
+
+# --- 4. API 驗證 / CORS ---
+# LINE Login Channel ID：驗證 LIFF ID token 用。未設定時由 LIFF_ID 推導 (LIFF_ID 格式為 "<ChannelID>-<隨機字串>")
+LINE_LOGIN_CHANNEL_ID = os.environ.get('LINE_LOGIN_CHANNEL_ID') or (LIFF_ID or '').split('-')[0]
+# 僅供本機開發：設為 1 時略過 LIFF token 驗證 (正式環境請勿設定)
+DISABLE_AUTH = os.environ.get('DISABLE_AUTH', '') == '1'
+# 允許跨來源呼叫 API 的網域，以逗號分隔。LIFF 頁面與 API 同源，預設不需要任何跨來源
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get('ALLOWED_ORIGINS', '').split(',') if o.strip()]

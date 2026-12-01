@@ -2,6 +2,36 @@
 // UI Helpers：Toast 通知、確認對話框、輸入對話框
 // ============================================================
 
+// --- HTML 跳脫：任何來自使用者的文字塞進 innerHTML 前都必須先經過這裡 ---
+function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// --- API 呼叫：自動帶上 LIFF ID token，後端用它驗證身分與帳本權限 ---
+async function apiFetch(url, options = {}) {
+    const headers = Object.assign({}, options.headers || {});
+    try {
+        const token = liff.getIDToken();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+    } catch (e) { /* liff 尚未初始化時不帶 token，由後端回 401 */ }
+
+    const res = await fetch(url, Object.assign({}, options, { headers }));
+    if (res.status === 401) {
+        // ID token 過期 (約 1 小時)：重新登入取得新 token
+        showToast("登入已過期，重新驗證中…", true);
+        try { liff.logout(); } catch (e) {}
+        setTimeout(() => liff.login(), 800);
+        throw new Error('unauthorized');
+    }
+    if (res.status === 403) {
+        showToast("你沒有此帳本的存取權限", true);
+        throw new Error('forbidden');
+    }
+    return res;
+}
+
 function showToast(msg, isError = false) {
     const existing = document.getElementById('toast-msg');
     if (existing) existing.remove();

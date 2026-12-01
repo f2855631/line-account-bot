@@ -38,7 +38,7 @@ async function fetchHistory() {
 
     try {
         const query = new URLSearchParams({ contextId: selectedCid, target: selectedTarget || "", month: month });
-        const res = await fetch(`/api/get-history?${query.toString()}`);
+        const res = await apiFetch(`/api/get-history?${query.toString()}`);
         const data = await res.json();
 
         if (!data.records || data.records.length === 0) {
@@ -47,13 +47,13 @@ async function fetchHistory() {
         }
 
         content.innerHTML = data.records.map(h => `
-            <div class="history-item" onclick="selectRecord(this, '${encodeURIComponent(JSON.stringify(h))}')">
+            <div class="history-item" onclick="selectRecord(this, '${encodeURIComponent(JSON.stringify(h)).replace(/'/g, '%27')}')">
                 <div class="history-item-left">
                     <div style="display: flex; align-items: baseline; gap: 8px;">
-                        <span style="font-size:16px; font-weight:600; color:var(--text-main);">${h.item_name}</span>
-                        <span style="font-size:12px; color:var(--text-light);">${h.expense_date}</span>
+                        <span style="font-size:16px; font-weight:600; color:var(--text-main);">${esc(h.item_name)}</span>
+                        <span style="font-size:12px; color:var(--text-light);">${esc(h.expense_date)}</span>
                     </div>
-                    <div style="font-size:12px; color:var(--primary-accent);">${h.target_name}</div>
+                    <div style="font-size:12px; color:var(--primary-accent);">${esc(h.target_name)}</div>
                 </div>
                 <div class="history-item-right">
                     <div style="font-weight:700; font-size:20px; color:var(--primary-accent);">$${Math.round(h.amount)}</div>
@@ -116,7 +116,7 @@ async function startDeleteRecord() {
     btn.innerText = "刪除中...";
 
     try {
-        const res = await fetch('/api/delete', {
+        const res = await apiFetch('/api/delete', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: selectedRecord.id, contextId: selectedCid })
         });

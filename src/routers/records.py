@@ -1,18 +1,22 @@
 from typing import Optional
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
+from src.auth import get_current_user, ensure_book_access
 from src.models import AddRecordRequest, UpdateRequest, DeleteRequest
 from src.dependencies import get_db
+from src.utils.logger import get_logger
 
 router = APIRouter(prefix="/api")
+logger = get_logger(__name__)
+
+# 以下路由刻意使用同步 def：內含 Google Sheets / LINE 的阻塞 I/O，FastAPI 會自動放進執行緒池
 
 
 @router.get("/get-members")
-async def get_members(contextId: str = Query(...)):
+def get_members(contextId: str = Query(...), user_id: str = Depends(get_current_user)):
     """取得成員清單與本月累積金額"""
+    ensure_book_access(user_id, contextId)
     db = get_db()
-    if not db:
-        return {"members": []}
     try:
         member_names = db.get_recent_targets(contextId)
         stats = db.get_monthly_sums(contextId) or {}
@@ -23,20 +27,20 @@ async def get_members(contextId: str = Query(...)):
             ]
         }
     except Exception as e:
-        print(f"❌ API Error (get-members): {e}")
+        logger.error("API Error (get-members): %s", e)
         return {"members": [], "error": str(e)}
 
 
 @router.get("/get-history")
-async def get_history(
+def get_history(
     contextId: str = Query(...),
     target: Optional[str] = Query(None),
-    month: Optional[str] = Query(None)
+    month: Optional[str] = Query(None),
+    user_id: str = Depends(get_current_user),
 ):
     """取得歷史紀錄"""
+    ensure_book_access(user_id, contextId)
     db = get_db()
-    if not db:
-        return {"records": []}
     try:
         def clean(val):
             if not val or str(val).lower() in ["null", "undefined", ""]:
@@ -59,15 +63,14 @@ async def get_history(
         ]
         return {"records": formatted_records}
     except Exception as e:
-        print(f"❌ API Error (get-history): {e}")
+        logger.error("API Error (get-history): %s", e)
         return {"records": []}
 
 
 @router.post("/add")
-async def api_add_record(req: AddRecordRequest):
+def api_add_record(req: AddRecordRequest, user_id: str = Depends(get_current_user)):
+    ensure_book_access(user_id, req.contextId)
     db = get_db()
-    if not db:
-        return {"success": False}
     try:
         success = db.add_expense(
             line_user_id=req.contextId,
@@ -79,15 +82,14 @@ async def api_add_record(req: AddRecordRequest):
         )
         return {"success": success}
     except Exception as e:
-        print(f"❌ API Error (add): {e}")
+        logger.error("API Error (add): %s", e)
         return {"success": False, "message": str(e)}
 
 
 @router.post("/update")
-async def api_update_record(req: UpdateRequest):
+def api_update_record(req: UpdateRequest, user_id: str = Depends(get_current_user)):
+    ensure_book_access(user_id, req.contextId)
     db = get_db()
-    if not db:
-        return {"success": False}
     try:
         success = db.update_expense_by_id(
             expense_id=req.id,
@@ -98,15 +100,14 @@ async def api_update_record(req: UpdateRequest):
         )
         return {"success": success}
     except Exception as e:
-        print(f"❌ API Error (update): {e}")
+        logger.error("API Error (update): %s", e)
         return {"success": False, "message": str(e)}
 
 
 @router.post("/delete")
-async def api_delete_record(req: DeleteRequest):
+def api_delete_record(req: DeleteRequest, user_id: str = Depends(get_current_user)):
+    ensure_book_access(user_id, req.contextId)
     db = get_db()
-    if not db:
-        return {"success": False}
     try:
         success = db.delete_expense_by_id(
             expense_id=req.id,
@@ -114,5 +115,5 @@ async def api_delete_record(req: DeleteRequest):
         )
         return {"success": success}
     except Exception as e:
-        print(f"❌ API Error (delete): {e}")
+        logger.error("API Error (delete): %s", e)
         return {"success": False, "message": str(e)}

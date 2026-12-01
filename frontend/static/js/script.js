@@ -198,7 +198,7 @@ async function doSend() {
 
     try {
         if (currentEditId) {
-            const res = await fetch('/api/update', {
+            const res = await apiFetch('/api/update', {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
                     id: currentEditId, contextId: selectedCid, amount: amount,
@@ -220,7 +220,7 @@ async function doSend() {
             let userName = "使用者";
             try { if (liff.isLoggedIn()) { const p = await liff.getProfile(); userName = p.displayName; } } catch(e) {}
 
-            const res = await fetch('/api/add', {
+            const res = await apiFetch('/api/add', {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({
                     target_name: selectedTarget,

@@ -20,6 +20,11 @@ function toggleCardActions(cardId) {
     actions.classList.toggle('open');
 }
 
+// 從最近的 .name-card 取回成員名稱 (名稱存在 data-name，避免把使用者文字拼進 JS 字串)
+function cardName(el) {
+    return el.closest('.name-card').dataset.name;
+}
+
 function renderMemberList(members) {
     const container = document.getElementById('nameListContainer');
     container.innerHTML = members.map((m, idx) => {
@@ -27,22 +32,22 @@ function renderMemberList(members) {
         const firstChar = m.target_name.charAt(0);
         const cardId = `card-actions-${idx}`;
         return `
-        <div class="name-card">
-            <div class="name-card-main" onclick="showInputPage('${m.target_name}')">
-                <div class="member-avatar" style="background:${color};">${firstChar}</div>
+        <div class="name-card" data-name="${esc(m.target_name)}">
+            <div class="name-card-main" onclick="showInputPage(cardName(this))">
+                <div class="member-avatar" style="background:${color};">${esc(firstChar)}</div>
                 <div class="name-info">
-                    <span class="name-text">${m.target_name}</span>
+                    <span class="name-text">${esc(m.target_name)}</span>
                     <span class="month-total">本月累積 $${Math.round(m.amount || 0)}</span>
                 </div>
                 <div class="card-btn-group">
-                    <button class="query-btn" onclick="event.stopPropagation(); openIndividualHistory('${m.target_name}')">查帳</button>
-                    <button class="record-btn" onclick="event.stopPropagation(); showInputPage('${m.target_name}')">記帳</button>
+                    <button class="query-btn" onclick="event.stopPropagation(); openIndividualHistory(cardName(this))">查帳</button>
+                    <button class="record-btn" onclick="event.stopPropagation(); showInputPage(cardName(this))">記帳</button>
                     <button class="more-btn" onclick="event.stopPropagation(); toggleCardActions('${cardId}')">⋯</button>
                 </div>
             </div>
             <div class="name-card-actions" id="${cardId}">
-                <button class="action-btn-rename" onclick="doRename('${m.target_name}', event)">改名</button>
-                <button class="action-btn-delete" onclick="doDelete('${m.target_name}', event)">刪除</button>
+                <button class="action-btn-rename" onclick="doRename(cardName(this), event)">改名</button>
+                <button class="action-btn-delete" onclick="doDelete(cardName(this), event)">刪除</button>
             </div>
         </div>`;
     }).join('') || "<p style='text-align:center; padding:20px; color:#888;'>尚未建立成員</p>";
@@ -57,7 +62,7 @@ async function loadMembers(cid) {
     }
 
     try {
-        const res = await fetch(`/api/get-members?contextId=${cid}&t=${Date.now()}`);
+        const res = await apiFetch(`/api/get-members?contextId=${encodeURIComponent(cid)}&t=${Date.now()}`);
         const data = await res.json();
         const members = data.members || [];
         localStorage.setItem(`members_${cid}`, JSON.stringify(members));
@@ -77,7 +82,7 @@ async function doCreate() {
     btn.innerText = "...";
 
     try {
-        const res = await fetch('/api/add-target', {
+        const res = await apiFetch('/api/add-target', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ contextId: selectedCid, target_name: name })
         });
@@ -105,7 +110,7 @@ async function doRename(oldName, event) {
     if (newName.trim() === oldName) return;
 
     try {
-        const res = await fetch('/api/rename-target', {
+        const res = await apiFetch('/api/rename-target', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ contextId: selectedCid, old_name: oldName, new_name: newName.trim() })
         });
@@ -126,7 +131,7 @@ async function doDelete(name, event) {
     event.stopPropagation();
     const confirmed = await showConfirm(`確定要刪除「${name}」及其所有紀錄？`);
     if (!confirmed) return;
-    await fetch('/api/delete-target', {
+    await apiFetch('/api/delete-target', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({ contextId: selectedCid, target_name: name })
     });
