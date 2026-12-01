@@ -1,6 +1,6 @@
 from typing import Optional
 from fastapi import APIRouter, Request, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
 from src.settings.config import LIFF_ID
@@ -11,9 +11,13 @@ templates = Jinja2Templates(directory="frontend/templates")
 
 
 @router.get("/health")
-async def health_check():
-    db = get_db()
-    return {"status": "ok", "db_ready": db is not None}
+def health_check():
+    """實際嘗試讀取 Sheets (走快取，不會每次打 API)，連不上時回 503 讓平台能偵測到"""
+    try:
+        get_db().db.load()
+        return {"status": "ok", "db_ready": True}
+    except Exception as e:
+        return JSONResponse(status_code=503, content={"status": "error", "db_ready": False, "error": str(e)})
 
 
 @router.get("/", response_class=HTMLResponse)

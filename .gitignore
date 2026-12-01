@@ -5,3 +5,8 @@ __pycache__/
 *.pem
 .env
 service-account*.json
+
+# 本機工具 / 暫存
+*.exe
+*.exe.old
+.pytest_cache/

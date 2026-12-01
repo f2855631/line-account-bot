@@ -1,10 +1,9 @@
 fastapi
 uvicorn[standard]
-line-bot-sdk>=1.20.0
-google-genai
-jinja2
+line-bot-sdk==3.27.0
+google-genai==3.0.0
+jinja2==3.1.6
 python-multipart
-gspread
-google-auth
-gunicorn
-requests
+gspread==6.2.1
+google-auth==2.62.1
+requests==2.32.4
