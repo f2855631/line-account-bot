@@ -3,7 +3,8 @@
 Google Sheets 資料層：以一個分頁當作資料表，並在記憶體中保留快取。
 
 - 讀取：走快取 (超過 TTL 才重新讀整張表)，避免 LINE 回覆被 API 延遲拖慢。
-- 寫入：先強制同步最新資料，再寫入 Sheet，並同步更新快取。
+- 新增：直接用快取並附加到表尾 (不重讀整張表，節省 API 額度與延遲)。
+- 修改 / 刪除 / 改名：依列號操作，因此先強制同步最新資料，避免手動編輯 Sheet 造成列號位移而改錯列。
 """
 import datetime
 import json
@@ -14,10 +15,14 @@ import time
 import gspread
 from google.oauth2.service_account import Credentials
 
+from src.utils.logger import get_logger
+from src.utils.timeutil import taiwan_now
 from src.settings.config import (
     GOOGLE_SHEET_ID, GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_SERVICE_ACCOUNT_FILE,
     SHEET_WORKSHEET, SHEET_CACHE_TTL, DEFAULT_LINE_ID,
 )
+
+logger = get_logger(__name__)
 
 HEADERS = [
     "id", "line_user_id", "expense_date", "target_name",
@@ -82,14 +87,15 @@ class SheetsClient:
         if ws.row_values(1) != HEADERS:
             ws.update(range_name="A1:H1", values=[HEADERS])
         self._ws = ws
-        print(f"✅ [Sheets] 已連線分頁 '{SHEET_WORKSHEET}'")
+        logger.info("[Sheets] 已連線分頁 '%s'", SHEET_WORKSHEET)
         return ws
 
     # ------------------------------------------------------------------
     # 讀取 / 快取
     # ------------------------------------------------------------------
-    def load(self, force=False):
-        """回傳全部資料列 (dict list)。快取未過期時不打 API。"""
+    def load(self, force=False, allow_stale=True):
+        """回傳全部資料列 (dict list)。快取未過期時不打 API。
+        allow_stale=False：讀取失敗時直接丟例外，不沿用舊快取 (依列號寫入前必須用這個)。"""
         with self._lock:
             if not force and self._loaded_at and time.time() - self._loaded_at < SHEET_CACHE_TTL:
                 return self._rows
@@ -98,8 +104,8 @@ class SheetsClient:
                 values = ws.get_all_values()
             except Exception as e:
                 self._ws = None  # 下次重新連線
-                if self._loaded_at:  # 有舊快取就先沿用，避免 Sheets 暫時故障時整個 bot 掛掉
-                    print(f"⚠️ [Sheets] 讀取失敗，沿用舊快取: {e}")
+                if allow_stale and self._loaded_at:  # 有舊快取就先沿用，避免 Sheets 暫時故障時整個 bot 掛掉
+                    logger.warning("[Sheets] 讀取失敗，沿用舊快取: %s", e)
                     return self._rows
                 raise
             self._rows = self._parse(values[1:])
@@ -138,7 +144,7 @@ class SheetsClient:
                 data = [{"range": f"A{r}", "values": [[i]]} for r, i in fill]
                 self._ws.batch_update(data, value_input_option="RAW")
             except Exception as e:
-                print(f"⚠️ [Sheets] 補 id 寫回失敗: {e}")
+                logger.warning("[Sheets] 補 id 寫回失敗: %s", e)
         return rows
 
     def records(self):
@@ -150,15 +156,18 @@ class SheetsClient:
     # ------------------------------------------------------------------
     def append(self, line_user_id, target_name, item_name, amount, user_name, expense_date):
         with self._lock:
-            self.load(force=True)
+            self.load()  # 用快取即可：append 只加在表尾，不依賴列號
             new_id = max([r["id"] for r in self._rows if r] or [0]) + 1
             date_s = _norm_date(expense_date)
-            created = datetime.datetime.now(
-                datetime.timezone(datetime.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+            created = taiwan_now().strftime("%Y-%m-%d %H:%M:%S")
             amt = _num(amount)
-            self._ws.append_row(
-                [new_id, line_user_id, date_s, target_name, item_name, amt, user_name, created],
-                value_input_option="RAW", table_range="A1")
+            try:
+                self._connect().append_row(
+                    [new_id, line_user_id, date_s, target_name, item_name, amt, user_name, created],
+                    value_input_option="RAW", table_range="A1")
+            except Exception:
+                self._loaded_at = 0.0  # 寫入結果不確定，下次讀取時強制重新同步
+                raise
             self._rows.append({
                 "id": new_id, "line_user_id": line_user_id, "expense_date": date_s,
                 "target_name": target_name, "item_name": item_name,
@@ -168,7 +177,7 @@ class SheetsClient:
 
     def update(self, expense_id, line_user_id, amount, item_name, expense_date):
         with self._lock:
-            self.load(force=True)
+            self.load(force=True, allow_stale=False)
             for idx, rec in enumerate(self._rows):
                 if rec and rec["id"] == expense_id and rec["line_user_id"] == line_user_id:
                     date_s = _norm_date(expense_date)
@@ -185,7 +194,7 @@ class SheetsClient:
     def update_field_where(self, line_user_id, old_target, new_target):
         """批次改名：回傳是否成功 (沒有符合的列也視為成功)"""
         with self._lock:
-            self.load(force=True)
+            self.load(force=True, allow_stale=False)
             data = []
             for idx, rec in enumerate(self._rows):
                 if rec and rec["line_user_id"] == line_user_id and rec["target_name"] == old_target:
@@ -198,7 +207,7 @@ class SheetsClient:
     def delete_where(self, predicate):
         """刪除所有符合條件的列 (單次 batch 請求)，回傳刪除筆數"""
         with self._lock:
-            self.load(force=True)
+            self.load(force=True, allow_stale=False)
             targets = [idx for idx, rec in enumerate(self._rows) if rec and predicate(rec)]
             if not targets:
                 return 0

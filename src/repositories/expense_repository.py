@@ -1,6 +1,9 @@
-import datetime
-from datetime import timedelta, timezone
 from src.database.sheets_client import sheets_client
+from src.utils.logger import get_logger
+from src.utils.timeutil import taiwan_today
+
+logger = get_logger(__name__)
+
 
 class ExpenseRepository:
     def __init__(self):
@@ -12,8 +15,7 @@ class ExpenseRepository:
     # ---------------------------------------------------------
     def _get_taiwan_today(self):
         """取得台灣時區 (UTC+8) 的今天日期"""
-        tz = timezone(timedelta(hours=8))
-        return datetime.datetime.now(tz).date()
+        return taiwan_today()
 
     def _normalize_month(self, month_str):
         """
@@ -38,7 +40,7 @@ class ExpenseRepository:
                 return f"{year}-{month}"
             
             return month_str
-        except:
+        except Exception:
             return month_str
 
     def _format_rows(self, rows):
@@ -65,7 +67,7 @@ class ExpenseRepository:
             self.db.append(line_user_id, target_name, item_name, amount, user_name, final_date)
             return True
         except Exception as e:
-            print(f"❌ Sheets 新增失敗: {e}")
+            logger.error("Sheets 新增失敗: %s", e)
             return False
 
     def update_expense_by_id(self, expense_id, line_user_id, amount, item_name, date):
@@ -73,7 +75,7 @@ class ExpenseRepository:
         try:
             return self.db.update(expense_id, line_user_id, amount, item_name, date)
         except Exception as e:
-            print(f"❌ Sheets 更新失敗: {e}")
+            logger.error("Sheets 更新失敗: %s", e)
             return False
 
     def delete_expense_by_id(self, expense_id, line_user_id):
@@ -82,7 +84,7 @@ class ExpenseRepository:
             return self.db.delete_where(
                 lambda r: r["id"] == expense_id and r["line_user_id"] == line_user_id) > 0
         except Exception as e:
-            print(f"❌ Sheets 刪除失敗: {e}")
+            logger.error("Sheets 刪除失敗: %s", e)
             return False
 
     def delete_target_records(self, line_user_id, target_name):
@@ -91,7 +93,7 @@ class ExpenseRepository:
             return self.db.delete_where(
                 lambda r: r["line_user_id"] == line_user_id and r["target_name"] == target_name) > 0
         except Exception as e:
-            print(f"❌ Sheets 刪除對象失敗: {e}")
+            logger.error("Sheets 刪除對象失敗: %s", e)
             return False
 
     def rename_target(self, line_user_id, old_name, new_name):
@@ -99,7 +101,7 @@ class ExpenseRepository:
         try:
             return self.db.update_field_where(line_user_id, old_name, new_name)
         except Exception as e:
-            print(f"❌ Sheets 改名失敗: {e}")
+            logger.error("Sheets 改名失敗: %s", e)
             return False
 
     def add_target_member(self, line_user_id, target_name):
@@ -107,7 +109,7 @@ class ExpenseRepository:
         try:
             return self.add_expense(line_user_id, target_name, 0, "初始化成員", "系統", self._get_taiwan_today())
         except Exception as e:
-            print(f"⚠️ Error adding target member: {e}")
+            logger.error("Error adding target member: %s", e)
             return False
 
     # ---------------------------------------------------------

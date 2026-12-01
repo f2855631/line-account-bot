@@ -153,7 +153,7 @@ def get_monthly_report_flex(monthly_data, total_sum, context_id=None):
 def get_target_selection_flex(targets, context_id=None):
     buttons = []
     for name in targets:
-        postback_data = f"action=query_target_month&target={name}"
+        postback_data = "action=query_target_month&" + urllib.parse.urlencode({"target": name})
         buttons.append({
             "type": "button", "style": "primary", "margin": "sm", "height": "sm", "color": COLOR_ACCENT,
             "action": {"type": "postback", "label": name, "data": postback_data, "displayText": f"查詢 {name} 本月消費"}

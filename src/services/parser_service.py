@@ -3,6 +3,11 @@ import ast
 import operator
 from datetime import datetime
 
+from src.utils.logger import get_logger
+from src.utils.timeutil import taiwan_today_str
+
+logger = get_logger(__name__)
+
 # --- 安全計算器：只允許數字與四則運算，無法執行任何函式或屬性存取 ---
 
 _ALLOWED_OPERATORS = {
@@ -80,7 +85,7 @@ def parse_accounting_content(user_msg):
     results = []
 
     for line in lines:
-        pattern = r'^(?:(\d{4}/\d{1,2}/\d{1,2})\s+)?([^0-9+\-*/().\s：:]+)[\s：:]*([+-]?\d[0-9+\-*/().\s]*)(?:\s+(.*))?$'
+        pattern = r'^(?:(\d{4}/\d{1,2}/\d{1,2})\s+)?([^0-9+\-*/().\s：:]+)[\s：:]*([+-]?\d[0-9+\-*/().\s＋－×÷]*)(?:\s+(.*))?$'
         match = re.match(pattern, line)
 
         if match:
@@ -92,9 +97,9 @@ def parse_accounting_content(user_msg):
                     dt = datetime.strptime(date_part, '%Y/%m/%d')
                     final_date = dt.strftime('%Y-%m-%d')
                 except Exception:
-                    final_date = datetime.now().strftime('%Y-%m-%d')
+                    final_date = taiwan_today_str()
             else:
-                final_date = datetime.now().strftime('%Y-%m-%d')
+                final_date = taiwan_today_str()
 
             target_name = target_name.strip()
             item_name = item.strip() if item and item.strip() else None
@@ -110,7 +115,7 @@ def parse_accounting_content(user_msg):
                     "item": item_name
                 })
             except Exception as e:
-                print(f"⚠️ 解析單行算式失敗 ({line}): {e}")
+                logger.warning("解析單行算式失敗 (%s): %s", line, e)
                 continue
 
     return results

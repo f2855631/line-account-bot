@@ -7,6 +7,10 @@ import os
 import time
 import requests
 
+from src.utils.logger import get_logger
+
+logger = get_logger(__name__)
+
 DEFAULT_CITY = os.environ.get("WEATHER_DEFAULT_CITY", "台北")
 TIMEOUT = 6
 CACHE_TTL = 600  # 秒，同一城市 10 分鐘內不重複查詢
@@ -85,7 +89,7 @@ def fetch_weather(city=None):
         cur = a.json().get("current", {})
         aqi, pm25 = cur.get("us_aqi"), cur.get("pm2_5")
     except Exception as e:
-        print(f"⚠️ 空氣品質查詢失敗: {e}")
+        logger.warning("空氣品質查詢失敗: %s", e)
 
     cur, day = fj["current"], fj["daily"]
     data = {
@@ -172,7 +176,7 @@ def get_weather_reply(city=None):
     try:
         d = fetch_weather(city)
     except Exception as e:
-        print(f"⚠️ 天氣查詢失敗: {e}")
+        logger.warning("天氣查詢失敗: %s", e)
         return "天氣服務暫時連不上，請稍後再試 🙏"
     if d is None:
         return f"找不到「{city}」這個地點，請換個城市名稱試試（例如：天氣 高雄）"
