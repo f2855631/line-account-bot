@@ -7,3 +7,4 @@ python-multipart
 gspread==6.2.1
 google-auth==2.62.1
 requests==2.32.4
+gunicorn
