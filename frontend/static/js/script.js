@@ -77,8 +77,8 @@ function showInputPage(name) {
     document.getElementById('amount-display').innerText = "0";
     document.getElementById('note-input').value = "";
 
-    const okBtn = document.getElementById('btn-ok');
-    if (okBtn) { okBtn.innerText = "OK"; okBtn.disabled = false; okBtn.classList.remove('edit-mode'); }
+    const okBtn = document.getElementById('btn-submit-record');
+    if (okBtn) { okBtn.innerText = "完成送出"; okBtn.disabled = false; okBtn.classList.remove('edit-mode'); }
 
     const today = new Date();
     datePicker.setDate(today);
@@ -190,7 +190,7 @@ async function doSend() {
     let amount = calculateResult();
     if (amount === 0 && formula !== "0") { showToast("請輸入有效金額", true); return; }
 
-    const okBtn = document.getElementById('btn-ok');
+    const okBtn = document.getElementById('btn-submit-record');
     if (okBtn) { okBtn.disabled = true; okBtn.innerText = "⏳"; }
 
     const note = document.getElementById('note-input').value.trim();
@@ -210,7 +210,7 @@ async function doSend() {
                 currentEditId = null;
                 clearFormula();
                 document.getElementById('note-input').value = "";
-                if (okBtn) { okBtn.classList.remove('edit-mode'); okBtn.innerText = "OK"; }
+                if (okBtn) { okBtn.classList.remove('edit-mode'); okBtn.innerText = "完成送出"; }
                 showToast(`✅ 更新成功 $${amount}`);
                 fetchHistory();
             } else {
@@ -245,6 +245,6 @@ async function doSend() {
     } catch (e) {
         showToast("送出失敗，請檢查網路狀態", true);
     } finally {
-        if (okBtn) { okBtn.disabled = false; okBtn.innerText = currentEditId ? "更新" : "OK"; }
+        if (okBtn) { okBtn.disabled = false; okBtn.innerText = currentEditId ? "更新" : "完成送出"; }
     }
 }

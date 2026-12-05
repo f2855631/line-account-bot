@@ -90,7 +90,7 @@ function startEditRecord() {
     datePicker.setDate(recordDate, true);
     document.getElementById("date-display").innerText = formatFullDate(recordDate);
 
-    const okBtn = document.getElementById('btn-ok');
+    const okBtn = document.getElementById('btn-submit-record');
     if (okBtn) { okBtn.innerText = "更新"; okBtn.classList.add('edit-mode'); okBtn.disabled = false; }
 
     document.documentElement.classList.remove('history-mode');
